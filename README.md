@@ -1,11 +1,16 @@
 # catweb-mcp
 
-An MCP (Model Context Protocol) server that exposes search over two CatWeb repos so AI agents can find the right docs and templates without crawling everything:
+> **There is a newer MCP server for CatWeb in [catweb-docs](https://github.com/Mailo037/catweb-docs/tree/main/mcp).** It has the same tools, reads single sections of the docs, and needs no hosted server:
+>
+> ```bash
+> claude mcp add catweb -- npx -y --allow-remote=root https://mailo037.github.io/catweb-docs/mcp/catweb-mcp.tgz
+> ```
+>
+> Use this one if your app can only connect to a URL.
 
-- **[catweb-docs](https://github.com/Mailo037/catweb-docs)** — CatDocs, JSONScript, UIGPT specifications
-- **[catweb-additional-resources](https://github.com/Mailo037/catweb-additional-resources)** — community templates (JSON + upload codes) with metadata
+An MCP (Model Context Protocol) server that exposes search over [catweb-docs](https://github.com/Mailo037/catweb-docs) so AI agents can find the right docs and templates without crawling everything: the CatDocs, JSONScript, UIGPT and Assets documents, and the community templates (JSON + upload codes) with their metadata.
 
-The server downloads tarballs of both repos on startup (one HTTP call each, ~1–3s), extracts them to a local cache, and indexes the frontmatter of every template's `info.md`. Queries then run instantly against the in-memory index.
+The server downloads a tarball of the repo on startup (one HTTP call, ~1–3s), extracts it to a local cache, and indexes the frontmatter of every template's `info.md`. Queries then run instantly against the in-memory index. While the docs repo has no `library/` folder, the templates come from their old home, [catweb-additional-resources](https://github.com/Mailo037/catweb-additional-resources).
 
 ## Tools
 
@@ -14,7 +19,7 @@ The server downloads tarballs of both repos on startup (one HTTP call each, ~1�
 | `search(query, kind, limit)` | Fuzzy search across templates and docs |
 | `find_templates(tag, author, type, source, category, limit)` | Filter templates by metadata |
 | `get_template(slug)` | Full content of one template (info + JSON + credits) |
-| `get_doc(name)` | Full content of a doc file (`CatDocs`, `JSONScript`, `UIGPT`, `README`) |
+| `get_doc(name)` | Full content of a doc file (`CatDocs`, `JSONScript`, `UIGPT`, `Assets`, `AGENTS`, …) |
 | `list_tags()` | All tags with counts |
 | `list_authors()` | All authors with counts |
 | `check_for_updates()` | Compare cached commit SHA against GitHub (cheap, no download) |
@@ -123,7 +128,7 @@ claude mcp add catweb catweb-mcp
 | Variable | Default | Purpose |
 |---|---|---|
 | `CATWEB_DOCS_REPO` | `Mailo037/catweb-docs` | override docs repo (e.g. for forks) |
-| `CATWEB_RESOURCES_REPO` | `Mailo037/catweb-additional-resources` | override resources repo |
+| `CATWEB_RESOURCES_REPO` | `Mailo037/catweb-additional-resources` | old template repo, only used while the docs repo has no `library/` |
 | `CATWEB_MCP_CACHE` | `%LOCALAPPDATA%\catweb-mcp` / `~/.cache/catweb-mcp` | cache directory |
 | `GITHUB_TOKEN` | (unset) | raises GitHub rate limit from 60/hr to 5000/hr |
 | `CATWEB_MCP_TRANSPORT` | `stdio` | set to `sse` or `streamable-http` for HTTP mode |
