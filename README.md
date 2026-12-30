@@ -3,7 +3,7 @@
 > **There is a newer MCP server for CatWeb in [catweb-docs](https://github.com/Mailo037/catweb-docs/tree/main/mcp).** It has the same tools, reads single sections of the docs, and needs no hosted server:
 >
 > ```bash
-> claude mcp add catweb -- npx -y --allow-remote=root https://mailo037.github.io/catweb-docs/mcp/catweb-mcp.tgz
+> claude mcp add --scope user catweb -- npx -y --allow-remote=root https://mailo037.github.io/catweb-docs/mcp/catweb-mcp.tgz
 > ```
 >
 > Use this one if your app can only connect to a URL.
