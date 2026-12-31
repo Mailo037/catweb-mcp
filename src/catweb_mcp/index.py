@@ -11,6 +11,7 @@ import tarfile
 import tempfile
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
+from typing import Iterator
 
 import httpx
 import yaml
@@ -19,6 +20,10 @@ CACHE_TTL_SECONDS = 24 * 60 * 60  # 24h
 
 DEFAULT_DOCS_REPO = "Mailo037/catweb-docs"
 DEFAULT_RESOURCES_REPO = "Mailo037/catweb-additional-resources"
+
+# Folders of the docs repo that hold documents. Everything else there (skills, changelogs,
+# templates) would only get in the way of a search.
+DOC_FOLDERS = (".", "game", "docs")
 
 
 def cache_root() -> Path:
@@ -41,6 +46,20 @@ class Template:
     source: str
     description: str
     folder: Path = field(repr=False)
+    upload_code: str = ""
+
+    def content(self) -> str:
+        """Upload code and JSON as Markdown. Older templates come as a finished content.md."""
+        old = self.folder / "content.md"
+        if old.exists():
+            return old.read_text(encoding="utf-8", errors="replace")
+        parts = []
+        if self.upload_code:
+            parts.append(f"## Upload code\n\n```\n{self.upload_code}\n```\n")
+        json_file = self.folder / "content.json"
+        if json_file.exists():
+            parts.append(f"## JSON\n\n```json\n{json_file.read_text(encoding='utf-8', errors='replace').strip()}\n```\n")
+        return "\n".join(parts)
 
     def to_summary(self) -> dict:
         return {
@@ -138,7 +157,7 @@ class Index:
         """
         meta = self._load_meta()
         out: dict = {}
-        for key, repo in (("docs", self.docs_repo), ("resources", self.resources_repo)):
+        for key, repo, _ in self._sources():
             cached = (meta.get(key) or {}).get("sha")
             latest = self._latest_sha(repo)
             out[key] = {
@@ -159,10 +178,7 @@ class Index:
         """
         meta = self._load_meta()
         updated: dict[str, dict] = {}
-        for key, repo, dest in (
-            ("docs", self.docs_repo, self._docs_dir()),
-            ("resources", self.resources_repo, self._resources_dir()),
-        ):
+        for key, repo, dest in self._sources():
             cached_sha = (meta.get(key) or {}).get("sha")
             latest_sha = self._latest_sha(repo)
             needs_download = force or not dest.exists() or not cached_sha or (latest_sha and cached_sha != latest_sha)
@@ -181,6 +197,12 @@ class Index:
             "repos": updated,
         }
 
+    def _sources(self) -> Iterator[tuple[str, str, Path]]:
+        """The repos to read. The second one is only asked for while the first has no templates."""
+        yield "docs", self.docs_repo, self._docs_dir()
+        if not (self._docs_dir() / "library").is_dir():
+            yield "resources", self.resources_repo, self._resources_dir()
+
     def _docs_dir(self) -> Path:
         return self.root / "catweb-docs"
 
@@ -190,12 +212,14 @@ class Index:
     # ---------- index ----------
 
     def _build(self) -> None:
-        self.templates = self._load_templates(self._resources_dir() / "library")
+        # The templates moved into the docs repo. Older versions of it don't have them yet.
+        library = self._docs_dir() / "library"
+        self.templates = self._load_templates(library if library.is_dir() else self._resources_dir() / "library")
         self.docs = self._load_docs(self._docs_dir())
 
     def _load_docs(self, root: Path) -> list[Doc]:
         out: list[Doc] = []
-        for md in sorted(root.glob("*.md")):
+        for md in (path for folder in DOC_FOLDERS for path in sorted((root / folder).glob("*.md"))):
             text = md.read_text(encoding="utf-8", errors="replace")
             headings = [m.group(1).strip() for m in re.finditer(r"^#{1,6}\s+(.+)$", text, re.MULTILINE)]
             out.append(Doc(name=md.stem, filename=md.name, headings=headings, body=text, path=md))
@@ -203,7 +227,7 @@ class Index:
 
     def _load_templates(self, root: Path) -> list[Template]:
         out: list[Template] = []
-        skip_dirs = {"template", "encoder by file.rbx", ".git", ".github", ".claude"}
+        skip_dirs = {"template", "_template", "encoder by file.rbx", ".git", ".github", ".claude"}
         for sub in sorted(root.iterdir()):
             if not sub.is_dir() or sub.name in skip_dirs:
                 continue
@@ -224,6 +248,7 @@ class Index:
                 tags=[str(t) for t in tags],
                 type=str(fm.get("type", "")),
                 source=str(fm.get("source", "")),
+                upload_code=str(fm.get("upload_code") or ""),
                 description=body.strip(),
                 folder=sub,
             ))
@@ -298,9 +323,8 @@ class Index:
     def get_template(self, slug: str) -> dict | None:
         for t in self.templates:
             if t.slug == slug:
-                content = (t.folder / "content.md").read_text(encoding="utf-8", errors="replace") if (t.folder / "content.md").exists() else ""
                 credits = (t.folder / "credits.md").read_text(encoding="utf-8", errors="replace") if (t.folder / "credits.md").exists() else ""
-                return {**t.to_summary(), "content": content, "credits": credits}
+                return {**t.to_summary(), "content": t.content(), "credits": credits}
         return None
 
     def get_doc(self, name: str) -> dict | None:

@@ -59,8 +59,8 @@ def find_templates(tag: str = "", author: str = "", type: str = "",
 def get_template(slug: str) -> dict:
     """Fetch full content of one template by folder slug (e.g. 'gif-runner').
 
-    Returns the template's metadata, content.md (upload-code + JSON),
-    and credits.md. Use after `search` or `find_templates` to retrieve
+    Returns the template's metadata, its content (upload code and JSON),
+    and its credits. Use after `search` or `find_templates` to retrieve
     the JSON to actually import.
     """
     _ensure_loaded()
@@ -75,7 +75,8 @@ def get_doc(name: str) -> dict:
     """Fetch a full CatWeb documentation file by name.
 
     Args:
-        name: one of "CatDocs", "JSONScript", "UIGPT", "README" (case-insensitive)
+        name: e.g. "CatDocs", "JSONScript", "UIGPT", "Assets" or "AGENTS" (case-insensitive).
+            `stats` lists all of them.
     """
     _ensure_loaded()
     result = index.get_doc(name)
@@ -100,7 +101,7 @@ def list_authors() -> list[dict]:
 
 @mcp.tool()
 def check_for_updates() -> dict:
-    """Check whether either repo has new commits on GitHub vs. local cache.
+    """Check whether the docs repo has new commits on GitHub vs. local cache.
 
     Cheap (~200ms, no download). Returns each repo's cached vs latest
     SHA. Use this before `refresh()` to avoid unnecessary tarball pulls.
